@@ -1,0 +1,1526 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Voxel Loadout Ops — NPC &amp; Me</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #88aab8;
+      overscroll-behavior: none;
+      touch-action: none;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    #voxel-root {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: #88aab8;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #voxel-root canvas.main-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      outline: none;
+    }
+    .voxel-hud {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      color: #f5f2df;
+    }
+    .voxel-brand {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      padding: 9px 13px;
+      border: 2px solid rgba(240,244,221,.75);
+      background: rgba(20,31,34,.78);
+      box-shadow: 4px 4px 0 rgba(0,0,0,.25);
+      font-size: 16px;
+      line-height: 1.08;
+      font-weight: 900;
+      letter-spacing: .1em;
+      text-shadow: 2px 2px 0 #1c2827;
+    }
+    .voxel-gold {
+      position: absolute;
+      top: 68px;
+      left: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border: 2px solid rgba(255,213,79,.85);
+      background: rgba(20,31,34,.82);
+      box-shadow: 4px 4px 0 rgba(0,0,0,.25);
+      font-size: 18px;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: .06em;
+      color: #ffe169;
+      text-shadow: 2px 2px 0 #1b221f;
+    }
+    .gold-coin {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 32%, #fff6b3, #ffca28 55%, #c68400 100%);
+      border: 2px solid #fff3b0;
+      box-shadow: 0 0 8px rgba(255,213,79,.6);
+      flex-shrink: 0;
+    }
+    .voxel-hp {
+      position: absolute;
+      top: 112px;
+      left: 18px;
+      width: 158px;
+      padding: 6px 10px;
+      border: 2px solid rgba(240,244,221,.65);
+      background: rgba(20,31,34,.82);
+      box-shadow: 4px 4px 0 rgba(0,0,0,.25);
+    }
+    .hp-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: .07em;
+      color: #f5f2df;
+      margin-bottom: 4px;
+    }
+    .hp-track {
+      height: 10px;
+      background: rgba(0,0,0,.55);
+      border: 1px solid rgba(255,255,255,.25);
+      overflow: hidden;
+    }
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #3cd070, #7ce868);
+      transition: width .14s ease;
+    }
+    .voxel-build {
+      position: absolute;
+      top: 160px;
+      left: 18px;
+      padding: 6px 11px;
+      border: 2px solid rgba(124,232,104,.75);
+      background: rgba(20,31,34,.8);
+      box-shadow: 4px 4px 0 rgba(0,0,0,.22);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: .07em;
+      color: #a9f58f;
+    }
+
+    /* Small PIP Monitor Screen: NPC & ME (100% HP, 75% Crit vs 25% Body, Height & Dimension Diff) */
+    .npc-me-pip {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: 248px;
+      border: 2px solid rgba(125, 211, 252, 0.85);
+      border-radius: 10px;
+      background: rgba(13, 22, 28, 0.88);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255,255,255,0.08);
+      overflow: hidden;
+      pointer-events: auto;
+    }
+    .pip-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      background: rgba(24, 39, 49, 0.95);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      color: #bae6fd;
+    }
+    .pip-live-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 6px #4ade80;
+      margin-right: 4px;
+    }
+    .pip-toggle-btn {
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(125, 211, 252, 0.5);
+      border-radius: 4px;
+      color: #e0f2fe;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 5px;
+      cursor: pointer;
+    }
+    .pip-toggle-btn:hover {
+      background: rgba(56, 189, 248, 0.35);
+    }
+    .pip-viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 118px;
+      background: linear-gradient(180deg, #16232e 0%, #0e161d 100%);
+    }
+    #pip-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .pip-badge-me {
+      position: absolute;
+      left: 7px;
+      top: 6px;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .06em;
+      color: #7dd3fc;
+      background: rgba(0,0,0,0.55);
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(125,211,252,0.35);
+    }
+    .pip-badge-npc {
+      position: absolute;
+      right: 7px;
+      top: 6px;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .06em;
+      color: #fde047;
+      background: rgba(0,0,0,0.55);
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(253,224,71,0.4);
+    }
+    .pip-hp-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 8px;
+      background: rgba(9, 15, 20, 0.9);
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 9px;
+      font-weight: 800;
+      color: #86efac;
+    }
+    .pip-hp-bar {
+      flex: 1;
+      height: 6px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .pip-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #86efac);
+    }
+    .pip-stats {
+      padding: 5px 8px 6px;
+      background: rgba(12, 20, 26, 0.95);
+      font-size: 9px;
+      line-height: 1.35;
+      color: #cbd5e1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px 6px;
+    }
+    .pip-stat-val {
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .pip-crit {
+      color: #fbbf24;
+      font-weight: 900;
+    }
+    .pip-body {
+      color: #f87171;
+      font-weight: 900;
+    }
+
+    .gold-pop {
+      position: absolute;
+      left: 50%;
+      top: 43%;
+      transform: translate(-50%,-50%);
+      font-size: 22px;
+      font-weight: 900;
+      color: #ffe169;
+      text-shadow: 0 2px 0 #1a221d, 0 0 10px rgba(255,213,79,.65);
+      pointer-events: none;
+      animation: gold-rise .65s ease-out forwards;
+    }
+    .hit-pop {
+      position: absolute;
+      left: 50%;
+      top: 37%;
+      transform: translate(-50%,-50%);
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: .06em;
+      color: #ff6b6b;
+      text-shadow: 0 2px 0 #181a1b;
+      pointer-events: none;
+      animation: gold-rise .7s ease-out forwards;
+    }
+    .hit-pop.is-headshot {
+      color: #ffe169;
+      font-size: 24px;
+      text-shadow: 0 2px 0 #4a1212, 0 0 12px rgba(255,80,80,.75);
+    }
+    @keyframes gold-rise {
+      0% { opacity: 1; transform: translate(-50%,-50%) scale(.9); }
+      100% { opacity: 0; transform: translate(-50%,-115%) scale(1.15); }
+    }
+    .damage-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle, transparent 48%, rgba(220,32,32,.55) 100%);
+      transition: opacity .12s ease;
+    }
+    .damage-vignette.is-hurt { opacity: 1; }
+    .voxel-gameover {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: rgba(12,18,20,.82);
+      pointer-events: auto;
+    }
+    .voxel-gameover.is-open { display: flex; }
+    .gameover-title {
+      font-size: 40px;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: .1em;
+      color: #ff6b6b;
+      text-shadow: 0 4px 0 #1a0d0d;
+    }
+    .gameover-btn {
+      min-width: 190px;
+      min-height: 82px;
+      padding: 16px 28px;
+      border: 3px solid #f5f1dc;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #5b7a49, #23342b);
+      color: #fff7dc;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      cursor: pointer;
+      box-shadow: 0 7px 0 rgba(0,0,0,.5);
+    }
+    .voxel-aim {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 36px;
+      height: 36px;
+      transform: translate(-50%,-50%);
+      transition: transform .08s ease, filter .08s ease;
+    }
+    .voxel-aim::before {
+      content: '';
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #f5f1dc;
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(13,23,24,.8);
+      transition: border-color .08s ease;
+    }
+    .voxel-aim::after {
+      content: '';
+      position: absolute;
+      left: 16px;
+      top: 16px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #ffd35b;
+      box-shadow: 0 0 0 2px rgba(13,23,24,.8);
+    }
+    .voxel-aim.is-target {
+      transform: translate(-50%,-50%) scale(1.14);
+      filter: drop-shadow(0 0 7px rgba(255,215,82,.75));
+    }
+    .voxel-aim.is-target::before { border-color: #ffe169; }
+    .voxel-weapon {
+      position: absolute;
+      right: -10px;
+      bottom: 118px;
+      width: 280px;
+      height: 210px;
+      transform: rotate(10deg);
+      transform-origin: bottom right;
+      filter: drop-shadow(0 9px 5px rgba(15,22,22,.38));
+    }
+    .voxel-weapon img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .voxel-weapon.is-firing { animation: voxel-recoil .14s ease-out; }
+    @keyframes voxel-recoil {
+      0%,100% { transform: rotate(10deg) translateY(0) scale(1); }
+      45% { transform: rotate(10deg) translateY(10px) scale(.97); }
+    }
+    .muzzle-flash {
+      position: absolute;
+      left: 61%;
+      bottom: 325px;
+      width: 56px;
+      height: 56px;
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(.2);
+      background: radial-gradient(circle, #fff9bf 0 12%, var(--flash-color, #ffd84a) 26%, rgba(255,155,27,.45) 54%, transparent 74%);
+      clip-path: polygon(50% 0,62% 37%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 37%);
+    }
+    .muzzle-flash.is-flashing { animation: voxel-muzzle .12s steps(2,end) forwards; }
+    @keyframes voxel-muzzle {
+      0% { opacity: 1; transform: scale(.5); }
+      45% { opacity: 1; transform: scale(1.2); }
+      100% { opacity: 0; transform: scale(.25); }
+    }
+    .fire-button {
+      position: absolute;
+      right: 22px;
+      bottom: 315px;
+      width: 112px;
+      height: 112px;
+      z-index: 6;
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 3px solid rgba(245,241,220,.9);
+      border-radius: 26px;
+      color: #fff7dc;
+      background: linear-gradient(145deg, rgba(91,122,73,.96), rgba(35,52,43,.97));
+      box-shadow: 0 7px 0 rgba(16,24,23,.62), inset 0 0 0 3px rgba(21,31,27,.5);
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: .09em;
+      text-shadow: 2px 2px 0 #23302c;
+      cursor: pointer;
+    }
+    .fire-button:active { transform: scale(.94); }
+    .swap-button {
+      position: absolute;
+      right: 22px;
+      bottom: 440px;
+      width: 100px;
+      height: 86px;
+      z-index: 6;
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: 3px solid rgba(255,225,105,.88);
+      border-radius: 20px;
+      color: #fff7dc;
+      background: linear-gradient(145deg, rgba(45,68,84,.94), rgba(23,34,42,.97));
+      box-shadow: 0 6px 0 rgba(13,20,24,.65);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      text-shadow: 1px 1px 0 #162026;
+      cursor: pointer;
+    }
+    .swap-button:active { transform: scale(.94); }
+    .swap-glyph { font-size: 20px; line-height: 1; color: #ffe169; }
+    .loadout-bar {
+      position: absolute;
+      left: 52%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 9px;
+      z-index: 6;
+      pointer-events: auto;
+    }
+    .loadout-slot {
+      width: 90px;
+      height: 88px;
+      padding: 5px;
+      border: 3px solid rgba(240,244,221,.45);
+      border-radius: 14px;
+      background: rgba(18,27,30,.78);
+      box-shadow: 0 5px 0 rgba(0,0,0,.38);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .loadout-slot.is-active {
+      border-color: #4fa3ff;
+      background: rgba(28,55,82,.88);
+      box-shadow: 0 0 0 2px rgba(79,163,255,.45), 0 5px 0 rgba(0,0,0,.45);
+    }
+    .loadout-slot img {
+      width: 68px;
+      height: 48px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .loadout-key {
+      position: absolute;
+      top: 4px;
+      left: 7px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #f5f2df;
+      opacity: .85;
+    }
+    .loadout-name {
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      color: #f5f2df;
+      margin-top: 3px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .fire-glyph {
+      width: 32px;
+      height: 32px;
+      position: relative;
+      border: 3px solid #f7df83;
+      border-radius: 50%;
+      box-shadow: 0 0 9px rgba(255,207,76,.25);
+    }
+    .fire-glyph::before, .fire-glyph::after {
+      content: '';
+      position: absolute;
+      background: #f7df83;
+    }
+    .fire-glyph::before { width: 3px; height: 42px; left: 11.5px; top: -8px; }
+    .fire-glyph::after { width: 42px; height: 3px; left: -8px; top: 11.5px; }
+    .move-stick {
+      position: absolute;
+      left: 22px;
+      bottom: 28px;
+      width: 136px;
+      height: 136px;
+      z-index: 4;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .stick-ring {
+      position: absolute;
+      inset: 0;
+      border: 3px solid rgba(241,244,222,.72);
+      border-radius: 50%;
+      background: rgba(20,31,34,.28);
+      box-shadow: inset 0 0 0 3px rgba(17,25,27,.34), 0 5px 10px rgba(0,0,0,.22);
+    }
+    .stick-ring::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(246,241,216,.65);
+      transform: translate(-50%,-50%);
+    }
+    .stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 58px;
+      height: 58px;
+      border: 3px solid rgba(247,243,220,.85);
+      border-radius: 50%;
+      background: rgba(67,93,69,.9);
+      box-shadow: 0 4px 9px rgba(0,0,0,.35);
+      transform: translate(-50%,-50%);
+    }
+    .voxel-spark {
+      position: absolute;
+      width: 32px;
+      height: 32px;
+      margin: -16px 0 0 -16px;
+      border: 3px solid #ffd35b;
+      border-radius: 50%;
+      box-shadow: 0 0 14px rgba(255,211,91,.7);
+      animation: voxel-pop .34s ease-out forwards;
+    }
+    @keyframes voxel-pop {
+      from { transform: scale(.35); opacity: 1; }
+      to { transform: scale(1.7); opacity: 0; }
+    }
+    @media (max-width: 680px) {
+      .npc-me-pip { width: 196px; top: 14px; right: 14px; }
+      .pip-viewport-wrap { height: 92px; }
+      .voxel-brand { top: 14px; left: 14px; font-size: 14px; padding: 7px 10px; }
+      .voxel-gold { top: 56px; left: 14px; font-size: 15px; }
+      .voxel-hp { top: 96px; left: 14px; width: 136px; }
+      .voxel-build { top: 142px; left: 14px; }
+      .loadout-slot { width: 74px; height: 74px; }
+      .loadout-slot img { width: 52px; height: 38px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="voxel-root"></div>
+  <script type="module">
+    const THREE_URLS = [
+      'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js',
+      'https://unpkg.com/three@0.164.1/build/three.module.js'
+    ];
+
+    async function loadThree() {
+      let lastErr;
+      for (const url of THREE_URLS) {
+        try { return await import(url); } catch (err) { lastErr = err; }
+      }
+      throw lastErr || new Error('Could not load Three.js');
+    }
+
+    const ASSETS = {
+      grass_top: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/2e726f93de5c46f6a4af5410e553dd0b.webp',
+      grass_side: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/b52eb08c201f4f19a410625503e2ef2f.webp',
+      dirt_block: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/1258e3dfb99a4684af1cb322fc5e739f.webp',
+      voxel_rifle: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/288ee0cecb9d4f539a1b1b8009736ff9.webp',
+      gold_shotgun: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/0899ac884e4c46f0b561a977e7afb9b2.webp',
+      emerald_staff: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/3069bea3b88f484c8245ca8a86fcbda5.webp',
+      tree_bark: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/b91dbd8b4d1245af8da7c8cfa98e324d.webp',
+      leaf_block: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/b3fc7c5f0c5f460583b811fea257cfdf.webp',
+      voxel_skybox: 'https://d2oir5eh8rty2e.cloudfront.net/assets/images/9e94c28e3f2042869a400f78ee054225.webp',
+    };
+
+    const LOADOUT_WEAPONS = [
+      { id: 'voxel_rifle', name: 'VOXEL RIFLE', assetId: 'voxel_rifle', blastRadius: 0, goldPerBlock: 10, flashColor: '#ffd84a', cooldownMs: 140 },
+      { id: 'gold_shotgun', name: 'GOLD SHOTGUN', assetId: 'gold_shotgun', blastRadius: 1.45, goldPerBlock: 15, flashColor: '#ffe047', cooldownMs: 240 },
+      { id: 'emerald_staff', name: 'EMERALD BLASTER', assetId: 'emerald_staff', blastRadius: 1.05, goldPerBlock: 20, flashColor: '#45ff99', cooldownMs: 120 },
+    ];
+
+    const ENEMY_CONFIG = {
+      maxHp: 100, bodyDamage: 25, headDamage: 75, moveSpeed: 2.35,
+      attackRange: 9.0, attackCooldown: 2.2, attackDamage: 15, goldReward: 50,
+      buildEveryBlocks: 25, maxActiveEnemies: 4
+    };
+    const PLAYER_MAX_HP = 100;
+    const BLOCK_SIZE = 0.98;
+    const MOVE_SPEED = 4.4;
+    const CHUNK_SIZE = 16;
+    const WORLD_SEED = 48271;
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, Number.isFinite(v) ? v : 0));
+
+    function hashSeed(seed, cx, cz) {
+      let v = (Number(seed) | 0) ^ Math.imul(cx | 0, 0x9e3779b1) ^ Math.imul(cz | 0, 0x85ebca6b);
+      v ^= v >>> 16; v = Math.imul(v, 0x7feb352d); v ^= v >>> 15; v = Math.imul(v, 0x846ca68b); v ^= v >>> 16;
+      return v >>> 0;
+    }
+
+    function createRandom(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s + 0x6d2b79f5) >>> 0;
+        let v = Math.imul(s ^ (s >>> 15), s | 1);
+        v ^= v + Math.imul(v ^ (v >>> 7), v | 61);
+        return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function generateChunk(seed, cx, cz) {
+      const rand = createRandom(hashSeed(seed, cx, cz));
+      const blocks = [], patches = [];
+      const ox = cx * CHUNK_SIZE, oz = cz * CHUNK_SIZE, prefix = `c${cx}_${cz}`;
+      const nearSpawn = (x, z) => Math.hypot(x, z - 10) < 5.2;
+      const add = (id, type, x, level, z) => blocks.push({ id: `${prefix}-${id}`, type, x, y: 0.5 + level, z });
+      const cell = (o) => o + Math.floor(rand() * (CHUNK_SIZE - 4)) - (CHUNK_SIZE / 2 - 2);
+
+      const trees = rand() < 0.28 ? 0 : 1 + (rand() < 0.18 ? 1 : 0);
+      for (let t = 0; t < trees; t++) {
+        const x = cell(ox), z = cell(oz);
+        if (nearSpawn(x, z)) continue;
+        const h = 2 + Math.floor(rand() * 2);
+        for (let l = 0; l < h; l++) add(`t${t}-b-${l}`, 'bark', x, l, z);
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+          if (Math.abs(dx) === 1 && Math.abs(dz) === 1 && rand() < 0.36) continue;
+          add(`t${t}-l-${dx}-${dz}`, 'leaves', x + dx, h, z + dz);
+        }
+        for (const [dx, dz] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]) add(`t${t}-c-${dx}-${dz}`, 'leaves', x + dx, h + 1, z + dz);
+      }
+      if (rand() < 0.72) {
+        const x = cell(ox), z = cell(oz);
+        if (!nearSpawn(x, z)) {
+          for (const [dx, dz] of [[0,0],[1,0],[0,1],[-1,0]]) add(`m-${dx}-${dz}`, 'grass', x + dx, 0, z + dz);
+          if (rand() < 0.45) add('m-cap', 'grass', x, 1, z);
+        }
+      }
+      const pCount = 1 + Math.floor(rand() * 2);
+      for (let i = 0; i < pCount; i++) patches.push({ id: `${prefix}-p-${i}`, x: cell(ox), z: cell(oz), size: rand() < 0.5 ? 2.6 : 3.6 });
+      return { key: `${cx},${cz}`, chunkX: cx, chunkZ: cz, blocks, patches };
+    }
+
+    function generateRandomStructure(seed, idx, ax, az) {
+      const rand = createRandom(hashSeed(seed, idx * 17 + 3, idx * 31 - 5));
+      const ang = rand() * Math.PI * 2, dist = 6 + rand() * 4;
+      const cx = Math.round(ax + Math.cos(ang) * dist), cz = Math.round(az + Math.sin(ang) * dist);
+      const blocks = [], add = (id, type, x, l, z) => blocks.push({ id: `build-${idx}-${id}`, type, x, y: 0.5 + l, z });
+      const v = Math.floor(rand() * 3);
+      if (v === 0) {
+        for (let dx = -1; dx <= 1; dx++) { add(`w0-${dx}`, 'dirt', cx + dx, 0, cz); add(`w1-${dx}`, 'grass', cx + dx, 1, cz); }
+      } else if (v === 1) {
+        for (let l = 0; l < 3; l++) add(`p-${l}`, 'bark', cx, l, cz);
+        for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) add(`c-${dx}-${dz}`, 'grass', cx + dx, 2, cz + dz);
+      } else {
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (dx || dz) add(`f-${dx}-${dz}`, 'grass', cx + dx, 0, cz + dz);
+        add('f-cap', 'grass', cx, 1, cz);
+      }
+      return { blocks };
+    }
+
+    function spawnRandomEnemy(seed, idx, p) {
+      const rand = createRandom(hashSeed(seed + 911, idx * 13 + 7, idx * 29 + 11));
+      const ang = rand() * Math.PI * 2, dist = 8.5 + rand() * 6.5;
+      return {
+        id: `npc-${idx}`,
+        variant: idx % 2 === 0 ? 'axolotl' : 'streetwear',
+        x: p.x + Math.cos(ang) * dist,
+        z: p.z + Math.sin(ang) * dist,
+        hp: ENEMY_CONFIG.maxHp,
+        maxHp: ENEMY_CONFIG.maxHp,
+        attackTimer: 1 + rand() * 1.2,
+        strafeDir: rand() < 0.5 ? -1 : 1,
+        strafeTimer: 1.5 + rand() * 1.5
+      };
+    }
+
+    function stepEnemy(e, p, dt) {
+      const d = clamp(dt, 0, 0.11);
+      if (!d) return { ...e, didAttack: false };
+      const dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz) || 0.001;
+      const ux = dx / dist, uz = dz / dist;
+      let st = e.strafeTimer - d, sd = e.strafeDir;
+      if (st <= 0) { sd = -sd; st = 1.6; }
+      let mx = 0, mz = 0;
+      if (dist > ENEMY_CONFIG.attackRange * 0.72) { mx += ux * ENEMY_CONFIG.moveSpeed * d; mz += uz * ENEMY_CONFIG.moveSpeed * d; }
+      mx += -uz * sd * (ENEMY_CONFIG.moveSpeed * 0.45) * d;
+      mz += ux * sd * (ENEMY_CONFIG.moveSpeed * 0.45) * d;
+      let at = e.attackTimer - d, didAttack = false;
+      if (dist <= ENEMY_CONFIG.attackRange && at <= 0) { didAttack = true; at = ENEMY_CONFIG.attackCooldown; }
+      return { ...e, x: e.x + mx, z: e.z + mz, yaw: Math.atan2(dx, dz), strafeDir: sd, strafeTimer: st, attackTimer: at, didAttack };
+    }
+
+    function getMovementIntent(keys, stick) {
+      let forward = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0) - clamp(stick.y, -1, 1);
+      let strafe = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + clamp(stick.x, -1, 1);
+      const len = Math.hypot(forward, strafe);
+      if (len > 1) { forward /= len; strafe /= len; }
+      return { forward, strafe };
+    }
+
+    function movePlayer(player, intent, yaw, deltaSeconds, colliders) {
+      const dt = clamp(deltaSeconds, 0, 0.11);
+      if (!dt || (!intent.forward && !intent.strafe)) return { x: player.x, z: player.z };
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const dx = (fx * intent.forward + rx * intent.strafe) * MOVE_SPEED * dt;
+      const dz = (fz * intent.forward + rz * intent.strafe) * MOVE_SPEED * dt;
+      let x = player.x, z = player.z, r = 0.3;
+      const blocked = (tx, tz) => colliders.some((b) => {
+        const h = (b.size ?? BLOCK_SIZE) / 2;
+        return b.y + h > 0.02 && b.y - h < 1.82 && Math.abs(tx - b.x) < h + r && Math.abs(tz - b.z) < h + r;
+      });
+      if (!blocked(x + dx, z)) x += dx;
+      if (!blocked(x, z + dz)) z += dz;
+      return { x, z };
+    }
+
+    const loadTex = (id, loader) => new Promise((res) => loader.load(ASSETS[id], res, undefined, () => res(null)));
+
+    async function loadArt(THREE) {
+      const loader = new THREE.TextureLoader();
+      loader.setCrossOrigin('anonymous');
+      const [grassTop, grassSide, dirtTile, bark, leaves, skybox] = await Promise.all([
+        loadTex('grass_top', loader), loadTex('grass_side', loader), loadTex('dirt_block', loader),
+        loadTex('tree_bark', loader), loadTex('leaf_block', loader), loadTex('voxel_skybox', loader),
+      ]);
+      for (const t of [grassTop, grassSide, dirtTile, bark, leaves]) {
+        if (!t) continue; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+      }
+      if (skybox) {
+        skybox.colorSpace = THREE.SRGBColorSpace;
+        skybox.mapping = THREE.EquirectangularReflectionMapping;
+      }
+      return { grassTop, grassSide, dirtTile, bark, leaves, skybox };
+    }
+
+    /**
+     * Sculpted 3D Voxel Character Builder inspired by the uploaded reference images:
+     * - 'axolotl': White axolotl/bunny-eared hoodie character with wavy strawberry-blond/rose hair,
+     *   sky-blue ear flaps, cute ^ ^ eyes + ~w~ mouth, light blue hoodie with sky-blue sleeves,
+     *   and patterned tights. Noticeably taller/slimmer proportions (~1.88m height).
+     * - 'streetwear': Hooded/beanie streetwear character with graphic raglan hoodie, dark mask/face,
+     *   and wide dark pants. Slightly stockier/shorter height (~1.64m height) so height & dimension
+     *   differences are immediately visible in the PIP & world!
+     */
+    function createVoxelCharacterMesh(THREE, variant = 'axolotl', showHitboxOverlay = false) {
+      const root = new THREE.Group();
+      const isAxo = variant === 'axolotl';
+
+      const bodyGroup = new THREE.Group();
+      const headGroup = new THREE.Group();
+      root.add(bodyGroup);
+      root.add(headGroup);
+
+      // Dimensions & Height Differences:
+      // Axolotl NPC: height ~1.88m, wider oversized hood/ears, slimmer legs
+      // Streetwear ("ME" / Variant): height ~1.64m, boxy raglan torso & wide dark pants
+      const scaleY = isAxo ? 1.06 : 0.92;
+      const scaleXZ = isAxo ? 0.96 : 1.08;
+      bodyGroup.scale.set(scaleXZ, scaleY, scaleXZ);
+
+      const vox = (w, h, d, color, x, y, z, parent = bodyGroup) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.05 });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        parent.add(m);
+        return m;
+      };
+
+      if (isAxo) {
+        // Legs & Patterned Tights (y = 0 .. 0.66)
+        vox(0.20, 0.62, 0.22, 0xe8bfa0, -0.15, 0.31, 0);
+        vox(0.20, 0.62, 0.22, 0xe8bfa0,  0.15, 0.31, 0);
+        // Cute dark bow/cat accents on tights
+        vox(0.06, 0.06, 0.03, 0x22252a, -0.15, 0.42, 0.115);
+        vox(0.06, 0.06, 0.03, 0x22252a,  0.15, 0.25, 0.115);
+        // Dark briefs / hem
+        vox(0.46, 0.12, 0.28, 0x1e2024, 0, 0.62, 0);
+
+        // White Axolotl Hoodie Torso (y = 0.66 .. 1.18)
+        vox(0.56, 0.50, 0.38, 0xf3f7fb, 0, 0.91, 0);
+        // Little white axolotl face emblem on front chest
+        vox(0.04, 0.04, 0.02, 0x1e242b, -0.09, 0.96, 0.195);
+        vox(0.04, 0.04, 0.02, 0x1e242b,  0.09, 0.96, 0.195);
+        vox(0.14, 0.025, 0.02, 0x334155, 0, 0.92, 0.195);
+
+        // Sleeves with Sky-Blue Cuffs & Peach Hands
+        vox(0.20, 0.32, 0.22, 0xe6f2ff, -0.37, 0.94, 0.03);
+        vox(0.20, 0.32, 0.22, 0xe6f2ff,  0.37, 0.94, 0.03);
+        vox(0.22, 0.18, 0.24, 0x38bdf8, -0.38, 0.78, 0.04);
+        vox(0.22, 0.18, 0.24, 0x38bdf8,  0.38, 0.78, 0.04);
+        vox(0.14, 0.12, 0.14, 0xe8bfa0, -0.38, 0.67, 0.05);
+        vox(0.14, 0.12, 0.14, 0xe8bfa0,  0.38, 0.67, 0.05);
+
+        // Head & White Axolotl Hood (y = 1.18 .. 1.82)
+        const headY = 1.46;
+        vox(0.56, 0.50, 0.50, 0xe8bfa0, 0, headY, 0.02, headGroup);
+        // Happy closed crescent eyes ^ ^
+        vox(0.11, 0.045, 0.03, 0x16181d, -0.14, headY + 0.02, 0.275, headGroup);
+        vox(0.11, 0.045, 0.03, 0x16181d,  0.14, headY + 0.02, 0.275, headGroup);
+        // Cute ~w~ mouth
+        vox(0.06, 0.03, 0.03, 0x1e2026, -0.03, headY - 0.08, 0.275, headGroup);
+        vox(0.06, 0.03, 0.03, 0x1e2026,  0.03, headY - 0.08, 0.275, headGroup);
+
+        // Wavy strawberry-rose hair locks & back ponytail
+        vox(0.08, 0.44, 0.08, 0xd8a79c, -0.27, headY - 0.08, 0.24, headGroup);
+        vox(0.08, 0.42, 0.08, 0xd8a79c,  0.27, headY - 0.08, 0.24, headGroup);
+        vox(0.46, 0.48, 0.22, 0x9e6b62, 0, headY - 0.02, -0.28, headGroup);
+
+        // White Axolotl Hood Shell + Sky-Blue Ear Fins
+        vox(0.64, 0.56, 0.56, 0xf5f8fc, 0, headY + 0.06, -0.02, headGroup);
+        // Left & Right sky-blue axolotl gill/ear fins
+        vox(0.24, 0.10, 0.10, 0x29a3f7, -0.40, headY + 0.28, 0.02, headGroup);
+        vox(0.24, 0.10, 0.10, 0x29a3f7,  0.40, headY + 0.28, 0.02, headGroup);
+        vox(0.22, 0.09, 0.10, 0x29a3f7, -0.39, headY + 0.08, 0.02, headGroup);
+        vox(0.22, 0.09, 0.10, 0x29a3f7,  0.39, headY + 0.08, 0.02, headGroup);
+      } else {
+        // Streetwear Character ("ME" / Variant): Wide dark pants + Raglan hoodie + Hood/Beanie
+        // Wide dark voxel pants (y = 0 .. 0.62)
+        vox(0.24, 0.60, 0.26, 0x23262b, -0.16, 0.30, 0);
+        vox(0.24, 0.60, 0.26, 0x23262b,  0.16, 0.30, 0);
+        vox(0.14, 0.06, 0.28, 0x141619, -0.16, 0.03, 0.01);
+        vox(0.14, 0.06, 0.28, 0x141619,  0.16, 0.03, 0.01);
+
+        // Graphic Raglan Hoodie Torso (y = 0.62 .. 1.14)
+        vox(0.60, 0.50, 0.38, 0xf7dce2, 0, 0.87, 0);
+        // Cute bear/graphic badge on chest
+        vox(0.18, 0.16, 0.04, 0xa87c68, -0.08, 0.86, 0.195);
+        // Raglan sleeves (burgundy/taupe top + white lower)
+        vox(0.22, 0.18, 0.24, 0x8d5863, -0.41, 1.03, 0);
+        vox(0.22, 0.18, 0.24, 0x8d5863,  0.41, 1.03, 0);
+        vox(0.22, 0.30, 0.24, 0xf4f6f8, -0.41, 0.79, 0);
+        vox(0.22, 0.30, 0.24, 0xf4f6f8,  0.41, 0.79, 0);
+
+        // Head & Hood/Beanie (y = 1.14 .. 1.64)
+        const headY = 1.36;
+        vox(0.54, 0.46, 0.48, 0xe6eaf0, 0, headY, 0.02, headGroup);
+        // Dark hair bangs & eyes
+        vox(0.52, 0.12, 0.12, 0x1d2026, 0, headY + 0.15, 0.22, headGroup);
+        vox(0.09, 0.04, 0.03, 0x181a1f, -0.13, headY + 0.05, 0.265, headGroup);
+        vox(0.09, 0.04, 0.03, 0x181a1f,  0.13, headY + 0.05, 0.265, headGroup);
+        // Mask across lower face
+        vox(0.36, 0.14, 0.05, 0xfafafa, 0, headY - 0.08, 0.26, headGroup);
+        // Hood & dark beanie
+        vox(0.62, 0.52, 0.54, 0xf3f5f8, 0, headY + 0.05, -0.03, headGroup);
+        vox(0.56, 0.12, 0.50, 0x4a2525, 0, headY + 0.22, 0.0, headGroup);
+      }
+
+      // Hitbox visual guide for PIP & debugging:
+      // Head = 75% Critical Hitbox (Gold outline), Body = 25% Hitbox (Coral outline)
+      const headHitbox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.62, 0.62),
+        new THREE.MeshBasicMaterial({
+          color: 0xfbbf24,
+          wireframe: true,
+          transparent: true,
+          opacity: showHitboxOverlay ? 0.55 : 0.0
+        })
+      );
+      headHitbox.position.set(0, isAxo ? 1.52 : 1.38, 0);
+      root.add(headHitbox);
+
+      const bodyHitbox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.66 * scaleXZ, 1.16 * scaleY, 0.46 * scaleXZ),
+        new THREE.MeshBasicMaterial({
+          color: 0xf87171,
+          wireframe: true,
+          transparent: true,
+          opacity: showHitboxOverlay ? 0.35 : 0.0
+        })
+      );
+      bodyHitbox.position.set(0, 0.58 * scaleY, 0);
+      root.add(bodyHitbox);
+
+      return { root, bodyGroup, headGroup, headHitbox, bodyHitbox, heightMeters: isAxo ? 1.88 : 1.64 };
+    }
+
+    function createWorld(THREE, root, art) {
+      const worldGroup = new THREE.Group();
+      root.add(worldGroup);
+
+      const skyGeo = new THREE.SphereGeometry(95, 24, 16);
+      const skyMat = art.skybox
+        ? new THREE.MeshBasicMaterial({ map: art.skybox, side: THREE.BackSide, depthWrite: false })
+        : new THREE.MeshBasicMaterial({ color: 0x88aab8, side: THREE.BackSide, depthWrite: false });
+      const sky = new THREE.Mesh(skyGeo, skyMat);
+      worldGroup.add(sky);
+
+      const groundGeo = new THREE.PlaneGeometry(240, 240);
+      groundGeo.rotateX(-Math.PI / 2);
+      const groundMat = new THREE.MeshStandardMaterial({
+        map: art.grassTop || null,
+        color: art.grassTop ? 0xffffff : 0x5c9e46,
+        roughness: 0.85,
+        metalness: 0.05
+      });
+      if (groundMat.map) {
+        groundMat.map.wrapS = THREE.RepeatWrapping;
+        groundMat.map.wrapT = THREE.RepeatWrapping;
+        groundMat.map.repeat.set(80, 80);
+      }
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.receiveShadow = true;
+      worldGroup.add(ground);
+
+      const blockGeo = new THREE.BoxGeometry(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+      const mats = {
+        grass: [
+          new THREE.MeshStandardMaterial({ map: art.grassSide, color: art.grassSide ? 0xffffff : 0x569c42, roughness: 0.78 }),
+          new THREE.MeshStandardMaterial({ map: art.grassSide, color: art.grassSide ? 0xffffff : 0x569c42, roughness: 0.78 }),
+          new THREE.MeshStandardMaterial({ map: art.grassTop, color: art.grassTop ? 0xffffff : 0x67b54e, roughness: 0.72 }),
+          new THREE.MeshStandardMaterial({ map: art.dirtTile, color: art.dirtTile ? 0xffffff : 0x7a5230, roughness: 0.85 }),
+          new THREE.MeshStandardMaterial({ map: art.grassSide, color: art.grassSide ? 0xffffff : 0x569c42, roughness: 0.78 }),
+          new THREE.MeshStandardMaterial({ map: art.grassSide, color: art.grassSide ? 0xffffff : 0x569c42, roughness: 0.78 }),
+        ],
+        dirt: new THREE.MeshStandardMaterial({ map: art.dirtTile, color: art.dirtTile ? 0xffffff : 0x7c5332, roughness: 0.85 }),
+        bark: new THREE.MeshStandardMaterial({ map: art.bark, color: art.bark ? 0xffffff : 0x6b472b, roughness: 0.82 }),
+        leaves: new THREE.MeshStandardMaterial({ map: art.leaves, color: art.leaves ? 0xffffff : 0x458c38, roughness: 0.76 }),
+      };
+
+      const meshesById = new Map();
+      const colliders = [];
+
+      function addBlockMesh(b) {
+        if (meshesById.has(b.id)) return;
+        const m = new THREE.Mesh(blockGeo, mats[b.type] || mats.dirt);
+        m.position.set(b.x, b.y, b.z);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.userData = { blockId: b.id, x: b.x, y: b.y, z: b.z };
+        worldGroup.add(m);
+        meshesById.set(b.id, m);
+        colliders.push({ id: b.id, x: b.x, y: b.y, z: b.z, size: BLOCK_SIZE });
+      }
+
+      function removeBlockMesh(id) {
+        const m = meshesById.get(id);
+        if (m) {
+          worldGroup.remove(m);
+          meshesById.delete(id);
+        }
+        const idx = colliders.findIndex((c) => c.id === id);
+        if (idx >= 0) colliders.splice(idx, 1);
+      }
+
+      const loadedChunks = new Set();
+      function ensureChunksAround(px, pz) {
+        const cx0 = Math.floor(px / CHUNK_SIZE);
+        const cz0 = Math.floor(pz / CHUNK_SIZE);
+        for (let dx = -2; dx <= 2; dx++) {
+          for (let dz = -2; dz <= 2; dz++) {
+            const cx = cx0 + dx;
+            const cz = cz0 + dz;
+            const key = `${cx},${cz}`;
+            if (!loadedChunks.has(key)) {
+              loadedChunks.add(key);
+              const chunk = generateChunk(WORLD_SEED, cx, cz);
+              for (const b of chunk.blocks) addBlockMesh(b);
+            }
+          }
+        }
+      }
+
+      function spawnBuildBlocks(blocks) {
+        for (const b of blocks) addBlockMesh(b);
+      }
+
+      return {
+        group: worldGroup,
+        colliders,
+        meshesById,
+        ensureChunksAround,
+        spawnBuildBlocks,
+        removeBlockMesh,
+        updateSky(yaw) {
+          sky.rotation.y = yaw * 0.25;
+        }
+      };
+    }
+
+    /**
+     * Builds the small PIP Monitor Screen ("NPC & ME") showing:
+     * - Player ("ME") vs NPC voxel character side-by-side
+     * - 100% NPC Health indicator
+     * - Clear height & dimension comparison (1.64m vs 1.88m, width/depth scale markers)
+     * - 75% Critical Headshot vs 25% Body Hitbox toggleable wireframes
+     */
+    function setupNpcMePip(THREE) {
+      const pipCanvas = document.getElementById('pip-canvas');
+      const toggleBtn = document.getElementById('pip-hitbox-toggle');
+      const pipScene = new THREE.Scene();
+
+      const pipCam = new THREE.PerspectiveCamera(34, pipCanvas.clientWidth / Math.max(1, pipCanvas.clientHeight), 0.1, 30);
+      pipCam.position.set(0, 1.05, 4.1);
+      pipCam.lookAt(0, 0.92, 0);
+
+      const pipRenderer = new THREE.WebGLRenderer({ canvas: pipCanvas, antialias: true, alpha: true });
+      pipRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      pipScene.add(new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 1.2));
+      const pKey = new THREE.DirectionalLight(0xfffbeb, 1.1);
+      pKey.position.set(2.5, 4.0, 3.5);
+      pipScene.add(pKey);
+
+      // Floor grid & height reference ticks in PIP
+      const pipGrid = new THREE.GridHelper(3.4, 8, 0x38bdf8, 0x1e3a5f);
+      pipGrid.position.y = 0;
+      pipScene.add(pipGrid);
+
+      // Height ruler bar on the left inside PIP showing 1.88m vs 1.64m difference
+      const rulerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 });
+      const rulerTop = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.88, 0.03), rulerMat);
+      rulerTop.position.set(-1.32, 0.94, -0.2);
+      pipScene.add(rulerTop);
+
+      const rulerMid = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+      rulerMid.position.set(-1.26, 1.64, -0.2);
+      pipScene.add(rulerMid);
+
+      let showHitboxes = true;
+      const meChar = createVoxelCharacterMesh(THREE, 'streetwear', showHitboxes);
+      meChar.root.position.set(-0.56, 0, 0);
+      meChar.root.rotation.y = 0.28;
+      pipScene.add(meChar.root);
+
+      const npcChar = createVoxelCharacterMesh(THREE, 'axolotl', showHitboxes);
+      npcChar.root.position.set(0.56, 0, 0);
+      npcChar.root.rotation.y = -0.28;
+      pipScene.add(npcChar.root);
+
+      toggleBtn.addEventListener('click', () => {
+        showHitboxes = !showHitboxes;
+        toggleBtn.textContent = showHitboxes ? 'HITBOXES: ON' : 'HITBOXES: OFF';
+        for (const ch of [meChar, npcChar]) {
+          ch.headHitbox.material.opacity = showHitboxes ? 0.55 : 0;
+          ch.bodyHitbox.material.opacity = showHitboxes ? 0.35 : 0;
+        }
+      });
+
+      function resizePip() {
+        const w = pipCanvas.clientWidth;
+        const h = Math.max(1, pipCanvas.clientHeight);
+        pipCam.aspect = w / h;
+        pipCam.updateProjectionMatrix();
+        pipRenderer.setSize(w, h, false);
+      }
+      window.addEventListener('resize', resizePip);
+      resizePip();
+
+      return {
+        render(t, activeNpcHp, activeNpcMaxHp) {
+          // Gentle idle breathing & comparison turn in PIP
+          meChar.headGroup.rotation.y = Math.sin(t * 2.1) * 0.14;
+          npcChar.headGroup.rotation.y = Math.cos(t * 1.9) * 0.16;
+          meChar.bodyGroup.position.y = Math.abs(Math.sin(t * 2.5)) * 0.02;
+          npcChar.bodyGroup.position.y = Math.abs(Math.sin(t * 2.2)) * 0.025;
+
+          const hpEl = document.getElementById('pip-npc-hp-text');
+          const barEl = document.getElementById('pip-npc-hp-fill');
+          const ratio = clamp((activeNpcHp ?? 100) / (activeNpcMaxHp ?? 100), 0, 1);
+          const pct = Math.round(ratio * 100);
+          if (hpEl) hpEl.textContent = `NPC HP: ${pct}%`;
+          if (barEl) barEl.style.width = `${pct}%`;
+
+          pipRenderer.render(pipScene, pipCam);
+        }
+      };
+    }
+
+    async function boot() {
+      const THREE = await loadThree();
+      const root = document.getElementById('voxel-root');
+
+      root.innerHTML = `
+        <canvas class="main-canvas"></canvas>
+        <div class="voxel-hud">
+          <div class="voxel-brand">VOXEL<br>LOADOUT OPS</div>
+          <div class="voxel-gold"><span class="gold-coin"></span><span id="gold-val">0</span></div>
+          <div class="voxel-hp">
+            <div class="hp-row"><span>HP</span><span id="hp-val">100</span></div>
+            <div class="hp-track"><div class="hp-fill" id="hp-fill"></div></div>
+          </div>
+          <div class="voxel-build" id="build-val">BUILD IN: 25 BLOCKS</div>
+
+          <!-- Small PIP Monitor Screen: NPC & ME -->
+          <div class="npc-me-pip">
+            <div class="pip-header">
+              <span><span class="pip-live-dot"></span>NPC &amp; ME PIP</span>
+              <button type="button" class="pip-toggle-btn" id="pip-hitbox-toggle">HITBOXES: ON</button>
+            </div>
+            <div class="pip-viewport-wrap">
+              <canvas id="pip-canvas"></canvas>
+              <div class="pip-badge-me">ME (1.64m)</div>
+              <div class="pip-badge-npc">NPC (1.88m)</div>
+            </div>
+            <div class="pip-hp-strip">
+              <span id="pip-npc-hp-text">NPC HP: 100%</span>
+              <div class="pip-hp-bar"><div class="pip-hp-fill" id="pip-npc-hp-fill"></div></div>
+            </div>
+            <div class="pip-stats">
+              <div><span class="pip-crit">CRIT 75%</span> HEAD</div>
+              <div><span class="pip-body">BODY 25%</span> TORSO</div>
+              <div>Δ HEIGHT: <span class="pip-stat-val">+0.24m NPC</span></div>
+              <div>DIM: <span class="pip-stat-val">SLIM vs WIDE</span></div>
+            </div>
+          </div>
+
+          <div class="damage-vignette" id="damage-vignette"></div>
+          <div class="voxel-aim" id="voxel-aim"></div>
+          <div class="muzzle-flash" id="muzzle-flash"></div>
+          <div class="voxel-weapon" id="voxel-weapon"><img id="weapon-img" src="${ASSETS.voxel_rifle}" alt="Active Weapon"></div>
+          <div class="move-stick" id="move-stick"><div class="stick-ring"></div><div class="stick-knob" id="stick-knob"></div></div>
+          <button type="button" class="swap-button" id="swap-button"><span class="swap-glyph">⇄</span><span>SWAP</span></button>
+          <button type="button" class="fire-button" id="fire-button"><span class="fire-glyph"></span><span>FIRE</span></button>
+          <div class="loadout-bar" id="loadout-bar">
+            ${LOADOUT_WEAPONS.map((w, idx) => `
+              <div class="loadout-slot ${idx === 0 ? 'is-active' : ''}" data-slot="${idx}">
+                <span class="loadout-key">${idx + 1}</span>
+                <img src="${ASSETS[w.assetId]}" alt="${w.name}">
+                <span class="loadout-name">${w.name}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="voxel-gameover" id="voxel-gameover">
+            <div class="gameover-title">GAME OVER</div>
+            <button type="button" class="gameover-btn" id="restart-btn">PLAY AGAIN</button>
+          </div>
+        </div>
+      `;
+
+      const mainCanvas = root.querySelector('canvas.main-canvas');
+      const art = await loadArt(THREE);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 180);
+      const renderer = new THREE.WebGLRenderer({ canvas: mainCanvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3b4d3b, 1.05));
+      const sun = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      sun.position.set(18, 28, 16);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      scene.add(sun);
+
+      const world = createWorld(THREE, scene, art);
+      const pipMonitor = setupNpcMePip(THREE);
+
+      // Game State
+      let gold = 0;
+      let hp = PLAYER_MAX_HP;
+      let isGameOver = false;
+      let blocksActionCount = 0;
+      let buildIndex = 0;
+      let enemyIndex = 0;
+      let activeWeaponIdx = 0;
+      let lastFireTime = 0;
+      let yaw = 0;
+      let pitch = 0.04;
+      const playerPos = { x: 0, z: 10 };
+      const keys = { forward: false, backward: false, left: false, right: false };
+      const stick = { x: 0, y: 0, active: false, pointerId: null };
+
+      world.ensureChunksAround(playerPos.x, playerPos.z);
+
+      // Active Voxel NPCs in world
+      const activeEnemies = [];
+      function spawnEnemyEntity() {
+        if (activeEnemies.length >= ENEMY_CONFIG.maxActiveEnemies) return;
+        const data = spawnRandomEnemy(WORLD_SEED, enemyIndex++, playerPos);
+        const charMesh = createVoxelCharacterMesh(THREE, data.variant, false);
+        charMesh.root.position.set(data.x, 0, data.z);
+        scene.add(charMesh.root);
+        activeEnemies.push({ data, charMesh });
+      }
+      spawnEnemyEntity();
+      spawnEnemyEntity();
+
+      // HUD Refs
+      const goldEl = document.getElementById('gold-val');
+      const hpEl = document.getElementById('hp-val');
+      const hpFillEl = document.getElementById('hp-fill');
+      const buildEl = document.getElementById('build-val');
+      const aimEl = document.getElementById('voxel-aim');
+      const weaponEl = document.getElementById('voxel-weapon');
+      const weaponImgEl = document.getElementById('weapon-img');
+      const muzzleEl = document.getElementById('muzzle-flash');
+      const vignetteEl = document.getElementById('damage-vignette');
+      const gameOverEl = document.getElementById('voxel-gameover');
+
+      function spawnPopup(text, cls = 'gold-pop') {
+        const div = document.createElement('div');
+        div.className = cls;
+        div.textContent = text;
+        root.querySelector('.voxel-hud').appendChild(div);
+        setTimeout(() => div.remove(), 700);
+      }
+
+      function addGold(amount) {
+        gold += amount;
+        if (goldEl) goldEl.textContent = String(gold);
+        spawnPopup(`+${amount} GOLD`, 'gold-pop');
+      }
+
+      function setHp(nextHp) {
+        hp = clamp(nextHp, 0, PLAYER_MAX_HP);
+        if (hpEl) hpEl.textContent = String(Math.round(hp));
+        if (hpFillEl) hpFillEl.style.width = `${(hp / PLAYER_MAX_HP) * 100}%`;
+        if (hp <= 0 && !isGameOver) {
+          isGameOver = true;
+          gameOverEl.classList.add('is-open');
+        }
+      }
+
+      function registerBlockChange() {
+        blocksActionCount++;
+        const rem = ENEMY_CONFIG.buildEveryBlocks - (blocksActionCount % ENEMY_CONFIG.buildEveryBlocks);
+        if (blocksActionCount % ENEMY_CONFIG.buildEveryBlocks === 0) {
+          const built = generateRandomStructure(WORLD_SEED, buildIndex++, playerPos.x, playerPos.z);
+          world.spawnBuildBlocks(built.blocks);
+          spawnEnemyEntity();
+          spawnPopup('RANDOM BUILD SPAWNED!', 'gold-pop');
+        }
+        if (buildEl) buildEl.textContent = `BUILD IN: ${rem === ENEMY_CONFIG.buildEveryBlocks ? 25 : rem} BLOCKS`;
+      }
+
+      function selectWeapon(idx) {
+        activeWeaponIdx = ((idx % LOADOUT_WEAPONS.length) + LOADOUT_WEAPONS.length) % LOADOUT_WEAPONS.length;
+        const w = LOADOUT_WEAPONS[activeWeaponIdx];
+        if (weaponImgEl) weaponImgEl.src = ASSETS[w.assetId];
+        if (muzzleEl) muzzleEl.style.setProperty('--flash-color', w.flashColor);
+        document.querySelectorAll('.loadout-slot').forEach((el, i) => {
+          el.classList.toggle('is-active', i === activeWeaponIdx);
+        });
+      }
+
+      function fireWeapon() {
+        if (isGameOver) return;
+        const now = performance.now();
+        const w = LOADOUT_WEAPONS[activeWeaponIdx];
+        if (now - lastFireTime < w.cooldownMs) return;
+        lastFireTime = now;
+
+        weaponEl.classList.remove('is-firing');
+        void weaponEl.offsetWidth;
+        weaponEl.classList.add('is-firing');
+
+        muzzleEl.classList.remove('is-flashing');
+        void muzzleEl.offsetWidth;
+        muzzleEl.classList.add('is-flashing');
+
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+
+        // 1. Check NPC hitboxes (Head = 75% crit, Body = 25% body)
+        const headTargets = activeEnemies.map((e) => e.charMesh.headHitbox);
+        const bodyTargets = activeEnemies.map((e) => e.charMesh.bodyHitbox);
+
+        const headHits = raycaster.intersectObjects(headTargets, false);
+        const bodyHits = raycaster.intersectObjects(bodyTargets, false);
+
+        let hitNpcEntry = null;
+        let isCrit = false;
+        let hitDist = Infinity;
+
+        if (headHits.length > 0 && headHits[0].distance < hitDist) {
+          hitDist = headHits[0].distance;
+          isCrit = true;
+          hitNpcEntry = activeEnemies.find((e) => e.charMesh.headHitbox === headHits[0].object);
+        }
+        if (bodyHits.length > 0 && bodyHits[0].distance < hitDist) {
+          hitDist = bodyHits[0].distance;
+          isCrit = false;
+          hitNpcEntry = activeEnemies.find((e) => e.charMesh.bodyHitbox === bodyHits[0].object);
+        }
+
+        if (hitNpcEntry) {
+          const dmg = isCrit ? ENEMY_CONFIG.headDamage : ENEMY_CONFIG.bodyDamage;
+          hitNpcEntry.data.hp -= dmg;
+          spawnPopup(isCrit ? `CRIT -${dmg} (75%)` : `BODY -${dmg} (25%)`, isCrit ? 'hit-pop is-headshot' : 'hit-pop');
+          if (hitNpcEntry.data.hp <= 0) {
+            scene.remove(hitNpcEntry.charMesh.root);
+            const i = activeEnemies.indexOf(hitNpcEntry);
+            if (i >= 0) activeEnemies.splice(i, 1);
+            addGold(ENEMY_CONFIG.goldReward);
+            spawnEnemyEntity();
+          }
+          return;
+        }
+
+        // 2. Check Voxel Blocks
+        const blockMeshes = Array.from(world.meshesById.values());
+        const blockHits = raycaster.intersectObjects(blockMeshes, false);
+        if (blockHits.length > 0) {
+          const hitBlock = blockHits[0].object;
+          const { blockId, x: bx, y: by, z: bz } = hitBlock.userData;
+          const toRemove = [blockId];
+          if (w.blastRadius > 0) {
+            for (const c of world.colliders) {
+              if (Math.hypot(c.x - bx, c.y - by, c.z - bz) <= w.blastRadius) {
+                toRemove.push(c.id);
+              }
+            }
+          }
+          let brokeCount = 0;
+          for (const id of new Set(toRemove)) {
+            if (world.meshesById.has(id)) {
+              world.removeBlockMesh(id);
+              brokeCount++;
+            }
+          }
+          if (brokeCount > 0) {
+            addGold(brokeCount * w.goldPerBlock);
+            for (let k = 0; k < brokeCount; k++) registerBlockChange();
+          }
+        }
+      }
+
+      // Controls & Events
+      document.getElementById('swap-button').addEventListener('click', () => selectWeapon(activeWeaponIdx + 1));
+      document.getElementById('fire-button').addEventListener('click', fireWeapon);
+      document.getElementById('loadout-bar').addEventListener('click', (e) => {
+        const slot = e.target.closest('.loadout-slot');
+        if (slot) selectWeapon(Number(slot.dataset.slot));
+      });
+      document.getElementById('restart-btn').addEventListener('click', () => {
+        isGameOver = false;
+        gold = 0;
+        blocksActionCount = 0;
+        playerPos.x = 0;
+        playerPos.z = 10;
+        setHp(PLAYER_MAX_HP);
+        if (goldEl) goldEl.textContent = '0';
+        if (buildEl) buildEl.textContent = 'BUILD IN: 25 BLOCKS';
+        gameOverEl.classList.remove('is-open');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.forward = true;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.backward = true;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+        if (e.code === 'KeyQ') selectWeapon(activeWeaponIdx + 1);
+        if (e.code === 'Digit1') selectWeapon(0);
+        if (e.code === 'Digit2') selectWeapon(1);
+        if (e.code === 'Digit3') selectWeapon(2);
+        if (e.code === 'Space') fireWeapon();
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.forward = false;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.backward = false;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+      });
+
+      // Virtual Joystick
+      const stickEl = document.getElementById('move-stick');
+      const knobEl = document.getElementById('stick-knob');
+      stickEl.addEventListener('pointerdown', (e) => {
+        stick.active = true;
+        stick.pointerId = e.pointerId;
+        stickEl.setPointerCapture(e.pointerId);
+      });
+      stickEl.addEventListener('pointermove', (e) => {
+        if (!stick.active || e.pointerId !== stick.pointerId) return;
+        const rect = stickEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+        const dx = clamp(e.clientX - cx, -maxR, maxR);
+        const dy = clamp(e.clientY - cy, -maxR, maxR);
+        stick.x = dx / maxR;
+        stick.y = dy / maxR;
+        knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      });
+      const resetStick = () => {
+        stick.active = false;
+        stick.pointerId = null;
+        stick.x = 0;
+        stick.y = 0;
+        knobEl.style.transform = 'translate(-50%, -50%)';
+      };
+      stickEl.addEventListener('pointerup', resetStick);
+      stickEl.addEventListener('pointercancel', resetStick);
+
+      // Drag-to-look on main canvas
+      let looking = false, lastX = 0, lastY = 0;
+      mainCanvas.addEventListener('pointerdown', (e) => {
+        looking = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!looking) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        yaw -= dx * 0.0055;
+        pitch = clamp(pitch - dy * 0.005, -1.25, 1.25);
+      });
+      window.addEventListener('pointerup', () => { looking = false; });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+      });
+
+      let prevTime = performance.now();
+      function loop(now) {
+        requestAnimationFrame(loop);
+        const dt = clamp((now - prevTime) / 1000, 0, 0.1);
+        prevTime = now;
+        const elapsed = now * 0.001;
+
+        if (!isGameOver) {
+          const intent = getMovementIntent(keys, stick);
+          const nextPos = movePlayer(playerPos, intent, yaw, dt, world.colliders);
+          playerPos.x = nextPos.x;
+          playerPos.z = nextPos.z;
+          world.ensureChunksAround(playerPos.x, playerPos.z);
+
+          // Update NPCs
+          for (const entry of activeEnemies) {
+            const stepped = stepEnemy(entry.data, playerPos, dt);
+            entry.data = stepped;
+            entry.charMesh.root.position.set(stepped.x, 0, stepped.z);
+            entry.charMesh.root.rotation.y = stepped.yaw;
+            if (stepped.didAttack) {
+              setHp(hp - ENEMY_CONFIG.attackDamage);
+              vignetteEl.classList.add('is-hurt');
+              setTimeout(() => vignetteEl.classList.remove('is-hurt'), 160);
+            }
+          }
+        }
+
+        camera.position.set(playerPos.x, 1.64, playerPos.z);
+        const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
+        camera.quaternion.setFromEuler(euler);
+        world.updateSky(yaw);
+
+        // Aim reticle highlight when pointing at an NPC
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const allHitboxes = activeEnemies.flatMap((e) => [e.charMesh.headHitbox, e.charMesh.bodyHitbox]);
+        const aimingAtNpc = raycaster.intersectObjects(allHitboxes, false).length > 0;
+        aimEl.classList.toggle('is-target', aimingAtNpc);
+
+        renderer.render(scene, camera);
+
+        const primaryNpcHp = activeEnemies.length > 0 ? Math.max(0, activeEnemies[0].data.hp) : 100;
+        const primaryNpcMaxHp = activeEnemies.length > 0 ? activeEnemies[0].data.maxHp : 100;
+        pipMonitor.render(elapsed, primaryNpcHp, primaryNpcMaxHp);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    boot();
+  </script>
+</body>
+</html>
+```
